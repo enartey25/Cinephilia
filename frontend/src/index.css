@@ -1057,3 +1057,8 @@ main {
   .prompt__title, .prompt__lede, .prompt .search, .prompt__moods li, .reel__heading, .reel__lede { filter: none; }
   .poster::after { display: none; }
 }
+
+.auth__note {
+  max-width: 520px; margin-bottom: 18px; padding: 14px 16px; border-radius: var(--radius);
+  background: #24180f; border: 1px solid rgba(235, 166, 72, 0.4); color: var(--text); font-size: 15px;
+}

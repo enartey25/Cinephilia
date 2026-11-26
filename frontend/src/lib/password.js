@@ -20,5 +20,11 @@ export function authMessage(error) {
     return 'That password has appeared in a data breach or is too weak. Please choose a different one.';
   }
   if (msg.includes('password')) return error.message;
-  return 'Something went wrong. Please try again.';
+  if (error?.name === 'AuthRetryableFetchError' || [502, 503, 504].includes(error?.status) || msg.includes('fetch')) {
+    return 'Our sign-in service took too long to answer. If a confirmation email arrives, your account was created: open the link in this browser, then sign in.';
+  }
+  if (msg.includes('sending') && msg.includes('email')) {
+    return 'We couldn’t send the email just now. Please wait a minute and try again.';
+  }
+  return error?.message ? `Something went wrong: ${error.message}` : 'Something went wrong. Please try again.';
 }

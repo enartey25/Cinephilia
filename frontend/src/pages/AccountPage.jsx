@@ -39,9 +39,9 @@ function PasswordField({ id, label, value, onChange, autoComplete, showRules = f
   );
 }
 
-function AuthForms() {
+function AuthForms({ initialMode = 'signup' }) {
   const { signIn, signUp, sendReset } = useAuth();
-  const [mode, setMode] = useState('signup'); // signup | signin | reset
+  const [mode, setMode] = useState(initialMode); // signup | signin | reset
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -261,7 +261,7 @@ function YourData() {
 }
 
 export default function AccountPage() {
-  const { enabled, ready, user, recovering, me, onboarded } = useAuth();
+  const { enabled, ready, user, recovering, me, onboarded, linkProblem } = useAuth();
 
   if (!enabled) {
     return (
@@ -281,7 +281,8 @@ export default function AccountPage() {
       <header className="auth__head">
         <h1 className="auth__heading">{user ? 'Your account' : 'Your own programme, kept for you'}</h1>
       </header>
-      {recovering ? <NewPassword /> : user ? <Profile /> : <AuthForms />}
+      {linkProblem && !user && <p className="auth__note" role="status">{linkProblem}</p>}
+      {recovering ? <NewPassword /> : user ? <Profile /> : <AuthForms initialMode={linkProblem ? 'signin' : 'signup'} />}
     </main>
   );
 }
