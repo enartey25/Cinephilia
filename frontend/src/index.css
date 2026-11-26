@@ -717,6 +717,7 @@ main {
 }
 .reel__lede { margin-top: 18px; max-width: 56ch; color: var(--text-2); font-size: 18px; animation: focusIn 900ms 140ms var(--ease) both; }
 
+.reel { overflow-x: clip; }
 .reel__list { display: flex; flex-direction: column; gap: clamp(56px, 10vh, 120px); padding: clamp(32px, 6vh, 64px) 0; }
 
 .reel__item {
