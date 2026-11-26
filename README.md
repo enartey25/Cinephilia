@@ -1,4 +1,27 @@
-# Cinephilia
+<!-- readme-art:start -->
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-dark.svg">
+  <img src="assets/readme/hero-light.svg" width="100%" alt="Cinephilia: Type a film, even misspelled, or describe a mood, and get 30 ranked picks from a TMDB catalogue that syncs every night.">
+</picture>
+
+<a href="https://watch-tower-ashy.vercel.app"><img src="https://img.shields.io/badge/live-watch--tower--ashy.vercel.app-e2553f?style=for-the-badge&labelColor=120b0b" alt="live: watch-tower-ashy.vercel.app"></a> <img src="https://img.shields.io/badge/status-live-e2553f?style=for-the-badge&labelColor=120b0b" alt="status: live"> <img src="https://img.shields.io/badge/backend-FastAPI%20on%20Render-e2553f?style=for-the-badge&labelColor=120b0b" alt="backend: FastAPI on Render"> <img src="https://img.shields.io/badge/db-Postgres%20%2B%20pgvector-e2553f?style=for-the-badge&labelColor=120b0b" alt="db: Postgres + pgvector"> <img src="https://img.shields.io/badge/frontend-React%20on%20Vercel-e2553f?style=for-the-badge&labelColor=120b0b" alt="frontend: React on Vercel">
+
+</div>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/stats-dark.svg">
+  <img src="assets/readme/stats-light.svg" width="100%" alt="0.373 overlap@30 with TMDB picks; 0.365 old TF-IDF model, same test; 384 dimensions per film vector">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/flow-dark.svg">
+  <img src="assets/readme/flow-light.svg" width="100%" alt="How it works: Query → Embed → Retrieve → Re-rank → Sync">
+</picture>
+
+<p align="center"><img src="https://skillicons.dev/icons?i=python,fastapi,postgres,react,vite,docker,githubactions&theme=dark" alt="Built with: python, fastapi, postgres, react, vite, docker, githubactions"></p>
+<!-- readme-art:end -->
 
 Movie recommendations from a TMDB-sourced catalogue that updates every night.
 
