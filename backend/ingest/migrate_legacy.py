@@ -57,16 +57,16 @@ def main():
         read.execute("""select id, title, original_title, original_language, overview, tagline,
                                release_date, runtime, popularity, vote_average, vote_count, genres,
                                keywords, production_companies, cast_data, crew from movies""")
-        cols = [d[0] for d in read.description]
         write = conn.cursor()
-        batch, total = [], 0
-        for rec in read:
-            batch.append(convert(dict(zip(cols, rec))))
-            if len(batch) == 1000:
-                total += upsert(write, batch, from_tmdb=False)
-                batch = []
-                print(f"  copied {total}", flush=True)
-        total += upsert(write, batch, from_tmdb=False)
+        total = 0
+        while True:
+            recs = read.fetchmany(1000)
+            if not recs:
+                break
+            # A named cursor only gets its description after the first fetch.
+            cols = [d[0] for d in read.description]
+            total += upsert(write, [convert(dict(zip(cols, r))) for r in recs], from_tmdb=False)
+            print(f"  copied {total}", flush=True)
         conn.commit()
     print(f"Copied {total} legacy movies into catalog. Next: python -m model.embed")
 
