@@ -16,18 +16,19 @@ export default defineConfig({
   },
 
   build: {
-    // Use esbuild for fast, small production bundles
-    minify: 'esbuild',
     // Skip source maps in production (reduces bundle size)
     sourcemap: false,
     // Raise the chunk size warning threshold (our vendor libs are fine)
     chunkSizeWarningLimit: 800,
     rollupOptions: {
       output: {
-        // Split vendor code into a separate chunk for better CDN caching
-        manualChunks: {
-          vendor: ['react', 'react-dom', 'react-router-dom'],
-          axios: ['axios'],
+        // Split vendor code into separate chunks for better CDN caching
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (/[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/.test(id)) return 'vendor';
+          if (id.includes('@supabase')) return 'auth';
+          if (id.includes('axios')) return 'axios';
+          return undefined;
         },
       },
     },

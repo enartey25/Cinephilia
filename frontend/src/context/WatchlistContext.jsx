@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { getWatchlist, addToWatchlist, removeFromWatchlist } from '../lib/api';
+import { useAuth } from './AuthContext';
 
 // ---------------------------------------------------------------------------
 // Anonymous device identity
@@ -42,6 +43,10 @@ function getOrCreateUserId() {
 
 const USER_ID = getOrCreateUserId();
 
+function readLocal() {
+  try { return JSON.parse(readStorage(STORAGE_KEY) || "[]"); } catch { return []; }
+}
+
 /** Same film? Prefer TMDB ids; fall back to title for entries saved before ids existed. */
 export function sameFilm(a, b) {
   if (a?.id != null && b?.id != null) return a.id === b.id;
@@ -66,23 +71,44 @@ export function WatchlistProvider({ children }) {
   const [notice, setNotice] = useState(null); // { text, undo? }
   const noticeTimer = useRef(null);
 
-  // On mount, pull the real watchlist from Supabase (if the backend is configured)
+  const { user, ready } = useAuth();
+  const accountId = user?.id ?? null;
+  const previousAccount = useRef(undefined);
+
+  // Load the list for whoever is here: the account when signed in, else this device.
+  // On first sign-in, anything saved as a guest is carried into the account.
   useEffect(() => {
+    if (!ready) return undefined;
     let cancelled = false;
+    const wasSignedIn = previousAccount.current;
+    previousAccount.current = accountId;
+
+    if (wasSignedIn && !accountId) {          // signed out: don't leave their list on a shared device
+      setWatchlist([]);
+      writeStorage(STORAGE_KEY, '[]');
+    }
+    const guestItems = accountId && !wasSignedIn ? readLocal() : [];
+
     getWatchlist(USER_ID)
-      .then((data) => {
+      .then(async (data) => {
         if (cancelled || !data.supabase_enabled) return;
-        const movies = (data.watchlist || []).map((row) => ({
+        let movies = (data.watchlist || []).map((row) => ({
           ...row.movie,
           savedAt: new Date(row.saved_at).getTime(),
         }));
+        const missing = guestItems.filter((g) => !movies.some((m) => sameFilm(m, g)));
+        if (missing.length) {
+          await Promise.allSettled(missing.map((m) => addToWatchlist(USER_ID, m)));
+          movies = [...missing, ...movies];
+        }
+        if (cancelled) return;
         setWatchlist(movies);
         writeStorage(STORAGE_KEY, JSON.stringify(movies));
         setSupabaseReady(true);
       })
       .catch(() => { /* offline or not configured: keep the local copy */ });
     return () => { cancelled = true; };
-  }, []);
+  }, [accountId, ready]);
 
   const showNotice = useCallback((next) => {
     clearTimeout(noticeTimer.current);

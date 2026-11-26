@@ -1,10 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { Link, NavLink, useLocation, useSearchParams } from 'react-router-dom';
 import { useWatchlist } from '../context/WatchlistContext';
+import { useAuth } from '../context/AuthContext';
 import SearchForm from './SearchForm';
 
 export default function Navbar() {
   const { watchlist } = useWatchlist();
+  const { enabled, user } = useAuth();
   const { pathname } = useLocation();
   const [params] = useSearchParams();
   const searchRef = useRef(null);
@@ -43,6 +45,11 @@ export default function Navbar() {
             Your season
             {watchlist.length > 0 && <span className="masthead__count">{watchlist.length}</span>}
           </NavLink>
+          {enabled && (
+            <NavLink to="/account" className={`masthead__link${user ? '' : ' masthead__link--cta'}`}>
+              {user ? 'Account' : 'Sign in'}
+            </NavLink>
+          )}
         </nav>
       </div>
     </header>

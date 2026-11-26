@@ -72,15 +72,15 @@ def seed_vector(seeds: list[dict]) -> np.ndarray:
 
 # --------------------------------------------------------------------------- ranking
 
-def neighbours(cur, vec: np.ndarray, exclude: set[int]) -> list[dict]:
-    cur.execute("set local hnsw.ef_search = %s", (N_CANDIDATES,))
+def neighbours(cur, vec: np.ndarray, exclude: set[int], n: int = N_CANDIDATES) -> list[dict]:
+    cur.execute("set local hnsw.ef_search = %s", (max(n, 40),))
     lit = to_pg(vec)
     cur.execute(f"""
         select {FIELDS}, embedding::text, 1 - (embedding <=> %(v)s::halfvec) as cos
         from catalog where embedding is not null
         order by embedding <=> %(v)s::halfvec
         limit %(n)s
-    """, {"v": lit, "n": N_CANDIDATES + len(exclude)})
+    """, {"v": lit, "n": n + len(exclude)})
     cols = FIELD_NAMES + ["embedding", "cos"]
     return [r for r in (dict(zip(cols, row)) for row in cur.fetchall()) if r["id"] not in exclude]
 
@@ -111,8 +111,9 @@ def score(cands: list[dict], seeds: list[dict], weights: dict) -> None:
 
 
 def mmr(cands: list[dict], k: int = N_RESULTS, lam: float = MMR_LAMBDA) -> list[dict]:
-    if len(cands) <= k or lam >= 1.0:
+    if len(cands) <= 1 or lam >= 1.0:
         return sorted(cands, key=lambda c: -c["final"])[:k]
+    k = min(k, len(cands))
     vecs = np.stack([c["vec"] if "vec" in c else from_pg(c["embedding"]) for c in cands])
     rel = np.array([c["final"] for c in cands])
     chosen: list[int] = []

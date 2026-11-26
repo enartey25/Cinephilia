@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { supabase } from './supabase';
 
 // In dev, VITE_API_URL is empty — Vite proxy forwards /api → localhost:8000
 // In production, set VITE_API_URL to your deployed backend URL (no trailing slash)
@@ -10,6 +11,16 @@ const api = axios.create({
   baseURL: BASE_URL,
   timeout: 30000,
   headers: { 'Content-Type': 'application/json' },
+});
+
+// Send the signed-in user's access token (refreshed by supabase-js) with every request.
+api.interceptors.request.use(async (config) => {
+  if (supabase) {
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (token) config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
 });
 
 /* ---------------------------------------------------------------------------
@@ -61,7 +72,7 @@ export function describeError(err) {
     return "We couldn't reach the film library. Check your connection and try again.";
   }
   const detail = err.response.data?.detail;
-  if (err.response.status === 400 && typeof detail === 'string') return detail;
+  if ([400, 401, 404, 409].includes(err.response.status) && typeof detail === 'string') return detail;
   return 'Something went wrong on our side while finding films. Please try again.';
 }
 
@@ -79,6 +90,16 @@ export const getTopRated = (limit = 20) => get(`/top-rated?limit=${limit}`);
 export const getBrowse = (page, seed, limit = 12) =>
   get(`/browse?page=${page}&limit=${limit}&seed=${encodeURIComponent(seed)}`);
 
+// --- Accounts ---
+export const getMe = () => get('/me');
+export const saveProfile = (profile) => withRetry(() => api.put('/me', profile)).then((r) => r.data);
+export const getOptions = () => get('/options');
+export const searchFilms = (q) => get(`/films/search?q=${encodeURIComponent(q)}`);
+export const getPickable = (limit = 30) => get(`/films/popular?limit=${limit}`);
+export const getFeed = (page, limit = 12) => get(`/feed?page=${page}&limit=${limit}`);
+export const getRandom = (mode, exclude = []) =>
+  get(`/random?mode=${mode}&exclude=${exclude.slice(-40).join(',')}`);
+
 // --- Watchlist (Supabase-backed via backend) ---
 export const getWatchlist = (userId) => get(`/watchlist?user_id=${userId}`);
 
@@ -89,3 +110,5 @@ export const removeFromWatchlist = (userId, movieTitle) =>
   api.delete(`/watchlist/${encodeURIComponent(movieTitle)}?user_id=${userId}`).then((r) => r.data);
 
 export default api;
+export const exportMyData = () => get('/me/export');
+export const deleteMyAccount = () => api.delete('/me').then((r) => r.data);

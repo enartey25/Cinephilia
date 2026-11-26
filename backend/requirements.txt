@@ -2,8 +2,9 @@ fastapi==0.115.5
 uvicorn[standard]==0.32.1
 gunicorn==23.0.0
 numpy>=1.26,<3
-requests==2.32.3
-python-dotenv==1.0.1
+requests==2.33.0
+python-dotenv==1.2.2
 supabase==2.10.0
 psycopg2-binary==2.9.10
 fastembed==0.9.1
+PyJWT[crypto]>=2.8,<3

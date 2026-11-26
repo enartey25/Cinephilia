@@ -61,6 +61,19 @@ create table if not exists watchlist (
   unique (user_id, movie_title)
 );
 
+-- RLS on with no policies: the public anon key (shipped to browsers for sign-in) can't
+-- touch it. The backend uses the service-role key, which bypasses RLS.
 alter table watchlist enable row level security;
 drop policy if exists "allow_all" on watchlist;
-create policy "allow_all" on watchlist for all using (true) with check (true);
+
+-- Accounts (Supabase Auth). One row per user: tastes chosen at sign-up.
+-- RLS on with no policies: only the backend (direct Postgres) can read or write it.
+create table if not exists profiles (
+    user_id      uuid primary key references auth.users(id) on delete cascade,
+    genres       text[] not null default '{}',
+    interests    text[] not null default '{}',
+    seed_ids     integer[] not null default '{}',
+    onboarded_at timestamptz,
+    updated_at   timestamptz not null default now()
+);
+alter table profiles enable row level security;
