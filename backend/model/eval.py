@@ -70,7 +70,7 @@ def load_cases(cur, tmdb, sample, catalog_ids):
         truth &= catalog_ids
         if len(truth) < 5:
             continue
-        cands = R.neighbours(cur, R.seed_vector([seed]), {seed["id"]})
+        cands = R.neighbours(cur, R.seed_vector([seed]), {seed["id"]}, with_vectors=True)
         for c in cands:
             c["vec"] = R.from_pg(c["embedding"])  # parse once, reused by every config
         conn_reset(cur)

@@ -38,15 +38,27 @@ def find_title_matches(cur, query: str, limit: int = N_MATCHES) -> list[dict]:
     q = query.lower().strip()
     cur.execute("set local pg_trgm.word_similarity_threshold = 0.45")
     cur.execute(f"""
-        select {FIELDS}, embedding::text,
+        select {FIELDS}, embedding is not null as has_vec,
                word_similarity(%(q)s, lower(title)) + 0.5 * similarity(%(q)s, lower(title)) as match
         from catalog
         where %(q)s <%% lower(title)
         order by match desc, vote_count desc
         limit %(limit)s
     """, {"q": q, "limit": limit})
-    cols = FIELD_NAMES + ["embedding", "match"]
+    cols = FIELD_NAMES + ["has_vec", "match"]
     return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+
+def attach_vectors(cur, rows: list[dict]) -> list[dict]:
+    """Fetch embeddings only for the few rows that need them (seeds), not every match."""
+    if not rows:
+        return rows
+    cur.execute("select id, embedding::text from catalog where id = any(%s) and embedding is not null",
+                ([r["id"] for r in rows],))
+    vecs = dict(cur.fetchall())
+    for r in rows:
+        r["embedding"] = vecs.get(r["id"])
+    return [r for r in rows if r["embedding"]]
 
 
 def looks_like_title(query: str, matches: list[dict]) -> bool:
@@ -72,11 +84,13 @@ def seed_vector(seeds: list[dict]) -> np.ndarray:
 
 # --------------------------------------------------------------------------- ranking
 
-def neighbours(cur, vec: np.ndarray, exclude: set[int], n: int = N_CANDIDATES) -> list[dict]:
+def neighbours(cur, vec: np.ndarray, exclude: set[int], n: int = N_CANDIDATES,
+               with_vectors: bool = False) -> list[dict]:
+    """Nearest films. Vectors are only shipped back when MMR needs them (they're ~6 KB each as text)."""
     cur.execute("set local hnsw.ef_search = %s", (max(n, 40),))
     lit = to_pg(vec)
     cur.execute(f"""
-        select {FIELDS}, embedding::text, 1 - (embedding <=> %(v)s::halfvec) as cos
+        select {FIELDS}, {'embedding::text' if with_vectors else 'null'}, 1 - (embedding <=> %(v)s::halfvec) as cos
         from catalog where embedding is not null
         order by embedding <=> %(v)s::halfvec
         limit %(n)s
@@ -132,7 +146,7 @@ def mmr(cands: list[dict], k: int = N_RESULTS, lam: float = MMR_LAMBDA) -> list[
 
 def recommend_from_seeds(cur, seeds: list[dict], exclude: set[int] | None = None) -> list[dict]:
     exclude = (exclude or set()) | {s["id"] for s in seeds}
-    cands = neighbours(cur, seed_vector(seeds), exclude)
+    cands = neighbours(cur, seed_vector(seeds), exclude, with_vectors=MMR_LAMBDA < 1.0)
     score(cands, seeds, WEIGHTS_SEEDED)
     return mmr(cands)
 
@@ -148,16 +162,16 @@ def recommend(cur, query: str) -> tuple[list[dict], list[dict]]:
     """Returns (direct title matches, recommendations)."""
     matches = find_title_matches(cur, query)
     if looks_like_title(query, matches):
-        seeds = [m for m in matches if m["embedding"]]
+        seeds = [m for m in matches if m["has_vec"]]
         # Strong single-title hit ("Inception") -> seed on it alone; franchise-ish query
         # ("spider-man") -> seed on the best few matches.
         if matches[0]["match"] >= 1.3:
             seeds = seeds[:1]
-        seeds = seeds[:5]
+        seeds = attach_vectors(cur, seeds[:5])
         if seeds:
             return matches, recommend_from_seeds(cur, seeds, exclude={m["id"] for m in matches})
         return matches, []
 
-    cands = neighbours(cur, embed([query])[0], exclude=set())
+    cands = neighbours(cur, embed([query])[0], exclude=set(), with_vectors=MMR_LAMBDA < 1.0)
     score(cands, [], WEIGHTS_TEXT)
     return [], mmr(cands)

@@ -5,6 +5,7 @@ DATABASE_URL must be set (backend/.env locally, env vars on Render / GitHub Acti
 """
 
 import os
+import threading
 from contextlib import contextmanager
 
 import psycopg2
@@ -32,6 +33,7 @@ def connect(statement_timeout_ms: int = 300_000):
 
 
 _pool = None
+_pool_lock = threading.Lock()
 
 
 @contextmanager
@@ -39,12 +41,9 @@ def pooled():
     """Borrow a connection from a small process-wide pool (used by the API)."""
     global _pool
     if _pool is None:
-        _pool = ThreadedConnectionPool(
-            1, int(os.getenv("DB_POOL_SIZE", "4")),
-            database_url(), connect_timeout=30,
-            options="-c statement_timeout=20000",
-            keepalives=1, keepalives_idle=30, keepalives_interval=10, keepalives_count=3,
-        )
+        with _pool_lock:
+            if _pool is None:
+                _pool = _make_pool()
     conn = _pool.getconn()
     broken = False
     try:
@@ -58,6 +57,15 @@ def pooled():
         raise
     finally:
         _pool.putconn(conn, close=broken or bool(conn.closed))
+
+
+def _make_pool():
+    return ThreadedConnectionPool(
+            2, int(os.getenv("DB_POOL_SIZE", "6")),
+            database_url(), connect_timeout=30,
+            options="-c statement_timeout=20000",
+            keepalives=1, keepalives_idle=30, keepalives_interval=10, keepalives_count=3,
+        )
 
 
 def get_state(cur, key, default=None):

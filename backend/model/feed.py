@@ -57,7 +57,7 @@ def build_feed(cur, user_id: str, profile: dict) -> list[dict]:
     vec = taste_vector(cur, profile)
     if vec is None:
         return []
-    cands = neighbours(cur, vec, set(profile.get("seed_ids") or []), n=FEED_POOL)
+    cands = neighbours(cur, vec, set(profile.get("seed_ids") or []), n=FEED_POOL, with_vectors=True)
     cands = [c for c in cands if (c["vote_count"] or 0) >= 30]
     _score(cands, set(profile.get("genres") or []))
     ranked = mmr(cands, k=len(cands), lam=0.8)  # light variety so the feed doesn't stall on one franchise

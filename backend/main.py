@@ -7,11 +7,14 @@ no catalog in memory and picks up movies added by the nightly sync without a red
 """
 
 import os
+import random
+import threading
 import time
 
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 
@@ -32,6 +35,7 @@ app = FastAPI(
 _raw_origins = os.getenv("ALLOWED_ORIGINS", "*")
 ALLOWED_ORIGINS_LIST = [o.strip() for o in _raw_origins.split(",") if o.strip()] or ["*"]
 
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS_LIST,
@@ -123,15 +127,21 @@ def root():
     return RedirectResponse(url="/docs")
 
 
+def _catalog_stats():
+    with db.pooled() as conn, conn.cursor() as cur:
+        cur.execute("select count(*), count(embedding) from catalog")
+        total, embedded = cur.fetchone()
+        return total, embedded, db.get_state(cur, "last_sync")
+
+
 @app.get("/api/health")
 def health_check():
+    # Counting 55k+ rows on every ping was the slowest call in the API; cache it.
     try:
-        with db.pooled() as conn, conn.cursor() as cur:
-            cur.execute("select count(*), count(embedding) from catalog")
-            total, embedded = cur.fetchone()
-            last_sync = db.get_state(cur, "last_sync")
+        total, embedded, last_sync = _cached("health", _catalog_stats)
     except Exception as exc:
-        raise HTTPException(status_code=503, detail=f"Database unavailable: {exc}")
+        print(f"[CINEPHILIA] health check failed: {exc}")
+        raise HTTPException(status_code=503, detail="Database unavailable.")
     return {
         "status":          "ok",
         "movies_loaded":   total,
@@ -179,13 +189,37 @@ def browse(
 ):
     """Endless, shuffled walk through well-regarded films. The same seed gives a stable
     order, so pages never repeat or skip while a visitor keeps scrolling."""
-    rows = _list(
-        f"select {FIELDS} from catalog "
-        "where poster_path is not null and overview is not null and vote_count >= 150 "
-        "order by md5(id::text || %s) limit %s offset %s",
-        (seed, limit + 1, page * limit),
-    )
-    return {"results": rows[:limit], "has_more": len(rows) > limit, "page": page}
+    ids = _eligible_ids()[:]
+    random.Random(seed).shuffle(ids)          # stable per seed; no database-side sort
+    chunk = ids[page * limit:(page + 1) * limit]
+    return {"results": _rows_by_ids(chunk), "has_more": (page + 1) * limit < len(ids), "page": page}
+
+
+# Films good enough to surface in Browse and Surprise me. Kept in memory (a few hundred KB)
+# and refreshed every 30 minutes, so shuffling and random picks never sort the table.
+_eligible = {"ts": 0.0, "ids": []}
+_eligible_lock = threading.Lock()
+
+
+def _eligible_ids() -> list[int]:
+    if time.time() - _eligible["ts"] > 1800 or not _eligible["ids"]:
+        with _eligible_lock:
+            if time.time() - _eligible["ts"] > 1800 or not _eligible["ids"]:
+                with db.pooled() as conn, conn.cursor() as cur:
+                    cur.execute("select id from catalog where poster_path is not null "
+                                "and overview is not null and vote_count >= 150 order by id")
+                    _eligible["ids"] = [r[0] for r in cur.fetchall()]
+                _eligible["ts"] = time.time()
+    return _eligible["ids"]
+
+
+def _rows_by_ids(ids: list[int]) -> list[dict]:
+    if not ids:
+        return []
+    with db.pooled() as conn, conn.cursor() as cur:
+        cur.execute(f"select {FIELDS} from catalog where id = any(%s)", (ids,))
+        by_id = {r[0]: dict(zip(FIELD_NAMES, r)) for r in cur.fetchall()}
+    return [serialize_movie(by_id[i]) for i in ids if i in by_id]
 
 
 
@@ -218,6 +252,22 @@ INTERESTS = [
     "Found family", "Survival", "Dystopia", "Love stories", "Sport", "Music",
     "Detectives", "Monsters", "Family secrets", "War", "Satire", "Animation for grown-ups", "Westerns",
 ]
+
+
+@app.on_event("startup")
+def warm_up():
+    """Open DB connections, fill caches and load the query encoder before the first visitor."""
+    def run():
+        try:
+            _eligible_ids()
+            _cached("genres", _genres)
+            _cached("health", _catalog_stats)
+            from model.embedder import embed
+            embed(["warm up"])
+            print("[CINEPHILIA] Warm-up complete.")
+        except Exception as exc:
+            print(f"[CINEPHILIA] Warm-up skipped: {exc}")
+    threading.Thread(target=run, daemon=True).start()
 
 
 @app.on_event("startup")
@@ -377,7 +427,13 @@ def get_random(mode: str = Query(default="surprise", pattern="^(surprise|interes
             if not p:
                 raise HTTPException(409, "Finish setting up your tastes first.")
             items = feed.build_feed(cur, user["sub"], p)
-        pick = feed.random_pick(cur, items, seen)
+        pick = feed.random_pick(cur, items, seen) if items is not None else None
+    if items is None:
+        pool = [i for i in _eligible_ids() if i not in seen] or _eligible_ids()
+        rows = _rows_by_ids([random.choice(pool)]) if pool else []
+        if not rows:
+            raise HTTPException(404, "Nothing left to pick from.")
+        return {"result": rows[0], "mode": mode}
     if not pick:
         raise HTTPException(404, "Nothing left to pick from.")
     return {"result": serialize_movie(pick), "mode": mode}
