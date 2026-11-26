@@ -54,8 +54,13 @@ def looks_like_title(query: str, matches: list[dict]) -> bool:
         return False
     best = matches[0]["match"]
     words = len(query.split())
-    # Long queries ("a heist movie set in space") are descriptions unless a title matches strongly.
-    return best >= 1.0 or (words <= 4 and best >= 0.6)
+    # Short queries tolerate typos ("intersteller"); longer ones ("a heist in space") are
+    # treated as descriptions unless they closely match a whole title.
+    if words <= 2:
+        return best >= 0.6
+    if words <= 4:
+        return best >= 0.9
+    return best >= 1.1
 
 
 def seed_vector(seeds: list[dict]) -> np.ndarray:
@@ -106,9 +111,9 @@ def score(cands: list[dict], seeds: list[dict], weights: dict) -> None:
 
 
 def mmr(cands: list[dict], k: int = N_RESULTS, lam: float = MMR_LAMBDA) -> list[dict]:
-    if len(cands) <= k:
-        return sorted(cands, key=lambda c: -c["final"])
-    vecs = np.stack([from_pg(c["embedding"]) for c in cands])
+    if len(cands) <= k or lam >= 1.0:
+        return sorted(cands, key=lambda c: -c["final"])[:k]
+    vecs = np.stack([c["vec"] if "vec" in c else from_pg(c["embedding"]) for c in cands])
     rel = np.array([c["final"] for c in cands])
     chosen: list[int] = []
     max_sim = np.zeros(len(cands))

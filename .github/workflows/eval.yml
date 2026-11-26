@@ -1,0 +1,39 @@
+name: Evaluate / tune model (manual)
+
+# Read-only: safe to run while a backfill or sync is writing.
+
+on:
+  workflow_dispatch:
+    inputs:
+      sample:
+        description: "Number of most-voted movies to evaluate on"
+        default: "100"
+      tune:
+        description: "Grid-search ranking weights"
+        type: boolean
+        default: true
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+      FASTEMBED_CACHE: ${{ github.workspace }}/.fastembed
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - uses: actions/cache@v4
+        with:
+          path: .fastembed
+          key: fastembed-all-MiniLM-L6-v2
+      - run: pip install -r requirements-batch.txt
+      - run: python -m model.eval --sample "${{ inputs.sample }}" ${{ inputs.tune && '--tune' || '' }}
