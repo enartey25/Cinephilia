@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { getWatchlist, addToWatchlist, removeFromWatchlist } from '../lib/api';
 
 // ---------------------------------------------------------------------------
@@ -7,8 +7,15 @@ import { getWatchlist, addToWatchlist, removeFromWatchlist } from '../lib/api';
 // This is used as the row key in Supabase — no login required.
 // ---------------------------------------------------------------------------
 
-const STORAGE_KEY   = 'cinephilia_watchlist';
-const USER_ID_KEY   = 'cinephilia_user_id';
+const STORAGE_KEY = 'cinephilia_watchlist';
+const USER_ID_KEY = 'cinephilia_user_id';
+
+function readStorage(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function writeStorage(key, value) {
+  try { localStorage.setItem(key, value); } catch { /* storage unavailable */ }
+}
 
 // One-time migration from the old WatchTower keys so users keep their lists.
 try {
@@ -25,15 +32,21 @@ try {
 } catch { /* storage unavailable */ }
 
 function getOrCreateUserId() {
-  let id = localStorage.getItem(USER_ID_KEY);
+  let id = readStorage(USER_ID_KEY);
   if (!id) {
     id = crypto.randomUUID();
-    localStorage.setItem(USER_ID_KEY, id);
+    writeStorage(USER_ID_KEY, id);
   }
   return id;
 }
 
 const USER_ID = getOrCreateUserId();
+
+/** Same film? Prefer TMDB ids; fall back to title for entries saved before ids existed. */
+export function sameFilm(a, b) {
+  if (a?.id != null && b?.id != null) return a.id === b.id;
+  return a?.title === b?.title;
+}
 
 // ---------------------------------------------------------------------------
 // Context
@@ -43,74 +56,73 @@ const WatchlistContext = createContext(null);
 
 export function WatchlistProvider({ children }) {
   const [watchlist, setWatchlist] = useState(() => {
-    // Optimistic local seed while we fetch from Supabase
     try {
-      return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      return JSON.parse(readStorage(STORAGE_KEY) || '[]');
     } catch {
       return [];
     }
   });
-
-  const [loading, setLoading] = useState(false);
   const [supabaseReady, setSupabaseReady] = useState(false);
+  const [notice, setNotice] = useState(null); // { text, undo? }
+  const noticeTimer = useRef(null);
 
-  // On mount, pull the real watchlist from Supabase (if backend is configured)
+  // On mount, pull the real watchlist from Supabase (if the backend is configured)
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-
     getWatchlist(USER_ID)
       .then((data) => {
-        if (cancelled) return;
-        // data = { watchlist: [ { movie: {...}, saved_at: '...' }, ... ] }
+        if (cancelled || !data.supabase_enabled) return;
         const movies = (data.watchlist || []).map((row) => ({
           ...row.movie,
           savedAt: new Date(row.saved_at).getTime(),
         }));
         setWatchlist(movies);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(movies));
+        writeStorage(STORAGE_KEY, JSON.stringify(movies));
         setSupabaseReady(true);
       })
-      .catch(() => {
-        // Backend not configured or offline — fall back to localStorage silently
-        if (!cancelled) setSupabaseReady(false);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
+      .catch(() => { /* offline or not configured: keep the local copy */ });
     return () => { cancelled = true; };
   }, []);
 
-  const toggleWatchlist = useCallback((movie) => {
-    const exists = watchlist.some((m) => m.title === movie.title);
+  const showNotice = useCallback((next) => {
+    clearTimeout(noticeTimer.current);
+    setNotice(next);
+    noticeTimer.current = setTimeout(() => setNotice(null), 6000);
+  }, []);
 
-    // Optimistic update first so UI is instant
-    setWatchlist((prev) => {
-      const updated = exists
-        ? prev.filter((m) => m.title !== movie.title)
-        : [{ ...movie, savedAt: Date.now() }, ...prev];
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-      return updated;
-    });
+  const persist = useCallback((updated) => {
+    writeStorage(STORAGE_KEY, JSON.stringify(updated));
+    return updated;
+  }, []);
 
-    // Persist to Supabase in the background (if available)
-    if (supabaseReady) {
-      if (exists) {
-        removeFromWatchlist(USER_ID, movie.title).catch(console.warn);
-      } else {
-        addToWatchlist(USER_ID, movie).catch(console.warn);
-      }
-    }
-  }, [watchlist, supabaseReady]);
+  const add = useCallback((movie, { quiet = false } = {}) => {
+    setWatchlist((prev) => persist([{ ...movie, savedAt: movie.savedAt ?? Date.now() },
+      ...prev.filter((m) => !sameFilm(m, movie))]));
+    if (supabaseReady) addToWatchlist(USER_ID, movie).catch(console.warn);
+    if (!quiet) showNotice({ text: `${movie.title} added to your season` });
+  }, [persist, showNotice, supabaseReady]);
+
+  const remove = useCallback((movie) => {
+    setWatchlist((prev) => persist(prev.filter((m) => !sameFilm(m, movie))));
+    if (supabaseReady) removeFromWatchlist(USER_ID, movie.title).catch(console.warn);
+    showNotice({ text: `${movie.title} removed`, undo: () => { add(movie, { quiet: true }); setNotice(null); } });
+  }, [add, persist, showNotice, supabaseReady]);
 
   const isInWatchlist = useCallback(
-    (title) => watchlist.some((m) => m.title === title),
+    (movie) => watchlist.some((m) => sameFilm(m, movie)),
     [watchlist],
   );
 
+  const toggleWatchlist = useCallback(
+    (movie) => (isInWatchlist(movie) ? remove(movie) : add(movie)),
+    [add, remove, isInWatchlist],
+  );
+
   return (
-    <WatchlistContext.Provider value={{ watchlist, toggleWatchlist, isInWatchlist, loading, userId: USER_ID }}>
+    <WatchlistContext.Provider value={{
+      watchlist, toggleWatchlist, isInWatchlist, remove, notice,
+      dismissNotice: () => setNotice(null), userId: USER_ID,
+    }}>
       {children}
     </WatchlistContext.Provider>
   );

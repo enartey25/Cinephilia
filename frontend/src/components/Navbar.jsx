@@ -1,103 +1,49 @@
-import { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { Link, NavLink, useLocation, useSearchParams } from 'react-router-dom';
 import { useWatchlist } from '../context/WatchlistContext';
-import { checkHealth } from '../lib/api';
-
-function IconSearch() {
-  return (
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="11" cy="11" r="8" />
-      <line x1="21" y1="21" x2="16.65" y2="16.65" />
-    </svg>
-  );
-}
+import SearchForm from './SearchForm';
 
 export default function Navbar() {
-  const [isScrolled, setIsScrolled]   = useState(false);
-  const [searchOpen, setSearchOpen]   = useState(false);
-  const [query, setQuery]             = useState('');
-  const [backendOk, setBackendOk]     = useState(null); // null=checking, true=online, false=offline
-  const inputRef                      = useRef(null);
-  const { watchlist }                 = useWatchlist();
-  const navigate                      = useNavigate();
+  const { watchlist } = useWatchlist();
+  const { pathname } = useLocation();
+  const [params] = useSearchParams();
+  const searchRef = useRef(null);
 
-  /* Scroll detection */
+  // "/" jumps to search from anywhere (unless already typing).
   useEffect(() => {
-    const onScroll = () => setIsScrolled(window.scrollY > 30);
-    window.addEventListener('scroll', onScroll);
-    return () => window.removeEventListener('scroll', onScroll);
+    const onKey = (e) => {
+      const t = e.target;
+      const typing = t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+      if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        (document.getElementById('search-hero') || searchRef.current)?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
   }, []);
-
-  /* Auto-focus search input */
-  useEffect(() => {
-    if (searchOpen && inputRef.current) inputRef.current.focus();
-  }, [searchOpen]);
-
-  /* Backend health ping on mount */
-  useEffect(() => {
-    checkHealth()
-      .then(() => setBackendOk(true))
-      .catch(() => setBackendOk(false));
-  }, []);
-
-  const handleSearch = (e) => {
-    e.preventDefault();
-    if (!query.trim()) return;
-    navigate(`/search?q=${encodeURIComponent(query.trim())}`);
-    setQuery('');
-    setSearchOpen(false);
-  };
-
-  const statusClass =
-    backendOk === null  ? 'navbar__status--checking' :
-    backendOk           ? 'navbar__status--online'   :
-                          'navbar__status--offline';
-
-  const statusTitle =
-    backendOk === null  ? 'Connecting to backend...' :
-    backendOk           ? 'Backend online'            :
-                          'Backend offline — start the FastAPI server';
 
   return (
-    <nav className={`navbar${isScrolled ? ' navbar--scrolled' : ''}`}>
-      <div className="navbar__inner">
-        <Link to="/" className="navbar__logo">Cinephilia</Link>
+    <header className="masthead">
+      <a className="skip-link" href="#main">Skip to content</a>
+      <div className="masthead__inner">
+        <Link to="/" className="wordmark" aria-label="Cinephilia, home">Cinephilia</Link>
 
-        <div className="navbar__right">
-          <div className={`navbar__status ${statusClass}`} title={statusTitle} />
+        {pathname !== '/' && (
+          <div className="masthead__search">
+            <SearchForm ref={searchRef} initial={pathname === '/search' ? params.get('q') || '' : ''}
+              placeholder="Search by title or mood" />
+          </div>
+        )}
 
-          <form
-            className={`navbar__search-form${searchOpen ? ' navbar__search-form--open' : ''}`}
-            onSubmit={handleSearch}
-          >
-            <button
-              type="button"
-              className="navbar__search-btn"
-              onClick={() => setSearchOpen((v) => !v)}
-              aria-label="Toggle search"
-            >
-              <IconSearch />
-            </button>
-            {searchOpen && (
-              <input
-                ref={inputRef}
-                type="text"
-                className="navbar__search-input"
-                placeholder="Titles, actors, genres..."
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-            )}
-          </form>
-
-          <Link to="/watchlist" className="navbar__watchlist-link">
-            Watchlist
-            {watchlist.length > 0 && (
-              <span className="navbar__badge">{watchlist.length}</span>
-            )}
-          </Link>
-        </div>
+        <nav className="masthead__nav" aria-label="Main">
+          <NavLink to="/" end className="masthead__link">Programme</NavLink>
+          <NavLink to="/watchlist" className="masthead__link">
+            Your season
+            {watchlist.length > 0 && <span className="masthead__count">{watchlist.length}</span>}
+          </NavLink>
+        </nav>
       </div>
-    </nav>
+    </header>
   );
 }

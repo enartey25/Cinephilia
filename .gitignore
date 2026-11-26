@@ -40,3 +40,9 @@ desktop.ini
 
 # === Docker ===
 *.log
+.vercel
+
+.vercel
+.env*
+
+!.env.example
