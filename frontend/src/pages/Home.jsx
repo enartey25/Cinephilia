@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import SearchForm from '../components/SearchForm';
 import Strip from '../components/Strip';
 import FilmNote from '../components/FilmNote';
@@ -64,6 +64,11 @@ export default function Home() {
             movies={nowShowing.movies} loading={nowShowing.loading} onOpen={setOpen} />
           <Strip title="Repertory favourites" note="The highest-rated films in the catalogue"
             movies={favourites.movies} loading={favourites.loading} onOpen={setOpen} />
+          <section className="onward">
+            <h2 className="onward__title">Not sure yet? Just keep scrolling.</h2>
+            <p className="onward__text">The reel is an endless, shuffled run of well-loved films, one after another.</p>
+            <Link to="/browse" className="btn btn--primary">Browse the reel</Link>
+          </section>
         </>
       )}
 

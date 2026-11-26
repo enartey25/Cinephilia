@@ -38,6 +38,7 @@ export default function Navbar() {
 
         <nav className="masthead__nav" aria-label="Main">
           <NavLink to="/" end className="masthead__link">Programme</NavLink>
+          <NavLink to="/browse" className="masthead__link">Browse</NavLink>
           <NavLink to="/watchlist" className="masthead__link">
             Your season
             {watchlist.length > 0 && <span className="masthead__count">{watchlist.length}</span>}

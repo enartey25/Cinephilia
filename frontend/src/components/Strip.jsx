@@ -1,11 +1,13 @@
 import { useRef } from 'react';
 import FilmTile from './FilmTile';
+import { useReveal } from '../lib/useReveal';
 
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 /** A horizontally scrolling programme strip with a heading and paging buttons. */
 export default function Strip({ title, note, movies, loading, onOpen }) {
   const track = useRef(null);
+  const reveal = useReveal({ threshold: 0.12 });
   const page = (dir) => {
     const el = track.current;
     if (el) el.scrollBy({ left: dir * el.clientWidth * 0.85, behavior: 'smooth' });
@@ -14,7 +16,7 @@ export default function Strip({ title, note, movies, loading, onOpen }) {
   if (!loading && (!movies || movies.length === 0)) return null;
 
   return (
-    <section className="strip" aria-labelledby={`strip-${slug(title)}`}>
+    <section ref={reveal} className="strip" aria-labelledby={`strip-${slug(title)}`}>
       <header className="strip__head">
         <div>
           <h2 id={`strip-${slug(title)}`} className="strip__title">{title}</h2>

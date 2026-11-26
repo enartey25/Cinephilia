@@ -76,6 +76,9 @@ export const getTrending = (limit = 20) => get(`/trending?limit=${limit}`);
 
 export const getTopRated = (limit = 20) => get(`/top-rated?limit=${limit}`);
 
+export const getBrowse = (page, seed, limit = 12) =>
+  get(`/browse?page=${page}&limit=${limit}&seed=${encodeURIComponent(seed)}`);
+
 // --- Watchlist (Supabase-backed via backend) ---
 export const getWatchlist = (userId) => get(`/watchlist?user_id=${userId}`);
 

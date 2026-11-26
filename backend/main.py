@@ -169,6 +169,23 @@ def get_top_rated(limit: int = Query(default=20, ge=1, le=50)):
         "order by vote_average desc, vote_count desc limit %s", (limit,)))}
 
 
+@app.get("/api/browse")
+def browse(
+    page: int = Query(default=0, ge=0, le=500),
+    limit: int = Query(default=12, ge=1, le=30),
+    seed: str = Query(default="cinephilia", max_length=32),
+):
+    """Endless, shuffled walk through well-regarded films. The same seed gives a stable
+    order, so pages never repeat or skip while a visitor keeps scrolling."""
+    rows = _list(
+        f"select {FIELDS} from catalog "
+        "where poster_path is not null and overview is not null and vote_count >= 150 "
+        "order by md5(id::text || %s) limit %s offset %s",
+        (seed, limit + 1, page * limit),
+    )
+    return {"results": rows[:limit], "has_more": len(rows) > limit, "page": page}
+
+
 # ---------------------------------------------------------------------------
 # Watchlist routes (Supabase-backed). Table definition lives in schema.sql.
 # ---------------------------------------------------------------------------

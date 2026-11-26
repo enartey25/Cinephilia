@@ -103,7 +103,7 @@ a { color: var(--amber); text-underline-offset: 0.2em; text-decoration-thickness
 .skip-link:focus { top: 12px; }
 
 .app { min-height: 100vh; display: flex; flex-direction: column; }
-.app > main { flex: 1; }
+.app > .route { flex: 1; }
 
 main {
   width: min(var(--page), 100% - 2 * var(--gutter));
@@ -655,6 +655,139 @@ main {
   .grid { grid-template-columns: repeat(2, 1fr); gap: 26px 16px; }
 }
 
+/* ============================================================== motion -- */
+
+/* Route change: the new page fades up like the next reel starting. */
+.route { animation: routeIn 420ms var(--ease) both; }
+@keyframes routeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* Home: the prompt focuses in, line by line. */
+.prompt__title, .prompt__lede, .prompt .search, .prompt__moods li {
+  animation: focusIn 900ms var(--ease) both;
+}
+.prompt__lede { animation-delay: 140ms; }
+.prompt .search { animation-delay: 240ms; }
+.prompt__moods li { animation-duration: 600ms; }
+.prompt__moods li:nth-child(1) { animation-delay: 360ms; }
+.prompt__moods li:nth-child(2) { animation-delay: 420ms; }
+.prompt__moods li:nth-child(3) { animation-delay: 480ms; }
+.prompt__moods li:nth-child(4) { animation-delay: 540ms; }
+@keyframes focusIn {
+  from { opacity: 0; transform: translateY(18px); filter: blur(6px); }
+  to   { opacity: 1; transform: none; filter: blur(0); }
+}
+
+/* Strips: tiles fan in one after another when the strip reaches the screen. */
+.js-reveal .strip .tile { opacity: 0; transform: translateY(22px); }
+.js-reveal .strip.is-in .tile {
+  opacity: 1; transform: none;
+  transition: opacity 600ms var(--ease), transform 700ms var(--ease);
+}
+.strip.is-in .tile:nth-child(2) { transition-delay: 60ms; }
+.strip.is-in .tile:nth-child(3) { transition-delay: 120ms; }
+.strip.is-in .tile:nth-child(4) { transition-delay: 180ms; }
+.strip.is-in .tile:nth-child(5) { transition-delay: 240ms; }
+.strip.is-in .tile:nth-child(6) { transition-delay: 300ms; }
+.strip.is-in .tile:nth-child(n+7) { transition-delay: 360ms; }
+
+/* Poster hover: a beam of projector light passes across. */
+.poster::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 226, 170, 0.22) 50%, transparent 65%);
+  transform: translateX(-120%);
+}
+.tile__open:hover .poster::after, .reel__poster:hover .poster::after, .slip__poster:hover .poster::after {
+  transform: translateX(120%);
+  transition: transform 900ms var(--ease);
+}
+
+/* Feature slips arrive in order. */
+.features { animation: none; }
+.features .slip { animation: settle 640ms var(--ease) both; }
+.features .slip:nth-child(2) { animation-delay: 110ms; }
+.features .slip:nth-child(3) { animation-delay: 200ms; }
+
+/* =============================================================== reel -- */
+
+.reel__head { padding: clamp(48px, 9vh, 104px) 0 24px; max-width: 760px; }
+.reel__heading {
+  font-family: var(--display); font-weight: 500;
+  font-size: clamp(2.4rem, 5.6vw, 4.8rem); line-height: 1.03; letter-spacing: -0.025em;
+  animation: focusIn 900ms var(--ease) both;
+}
+.reel__lede { margin-top: 18px; max-width: 56ch; color: var(--text-2); font-size: 18px; animation: focusIn 900ms 140ms var(--ease) both; }
+
+.reel__list { display: flex; flex-direction: column; gap: clamp(56px, 10vh, 120px); padding: clamp(32px, 6vh, 64px) 0; }
+
+.reel__item {
+  position: relative;
+  display: grid; grid-template-columns: minmax(220px, 360px) minmax(0, 1fr);
+  align-items: center; gap: clamp(28px, 5vw, 72px);
+  width: min(1040px, 100%);
+}
+.reel__item--left  { margin-right: auto; }
+.reel__item--right { margin-left: auto; grid-template-columns: minmax(0, 1fr) minmax(220px, 360px); }
+.reel__item--right .reel__poster { order: 2; }
+.reel__item--right .reel__text { text-align: right; align-items: flex-end; }
+
+/* Each film enters from its own side of the screen. */
+.js-reveal .reel__item { opacity: 0; }
+.js-reveal .reel__item--left  { transform: translateX(-72px); }
+.js-reveal .reel__item--right { transform: translateX(72px); }
+.js-reveal .reel__item.is-in {
+  opacity: 1; transform: none;
+  transition: opacity 700ms var(--ease), transform 1000ms var(--ease);
+}
+.js-reveal .reel__item .reel__text > * { opacity: 0; transform: translateY(12px); }
+.js-reveal .reel__item.is-in .reel__text > * {
+  opacity: 1; transform: none;
+  transition: opacity 600ms var(--ease), transform 700ms var(--ease);
+}
+.reel__item.is-in .reel__text > :nth-child(2) { transition-delay: 120ms; }
+.reel__item.is-in .reel__text > :nth-child(3) { transition-delay: 180ms; }
+.reel__item.is-in .reel__text > :nth-child(4) { transition-delay: 240ms; }
+.reel__item.is-in .reel__text > :nth-child(n+5) { transition-delay: 300ms; }
+
+/* A light sweep runs across the poster as it lands. */
+.reel__item.is-in .poster::after { animation: beam 1400ms 250ms var(--ease) both; }
+@keyframes beam { from { transform: translateX(-120%); } to { transform: translateX(120%); } }
+
+.reel__poster { padding: 0; border: 0; background: none; cursor: pointer; display: block; }
+.reel__poster .poster { box-shadow: 0 40px 70px -36px rgba(0, 0, 0, 0.9), 0 0 0 1px var(--rule); }
+.reel__poster:hover .poster { box-shadow: 0 40px 70px -36px rgba(0, 0, 0, 0.9), 0 0 0 1px var(--amber); }
+
+.reel__text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.reel__title { font-family: var(--display); font-weight: 500; font-size: clamp(2rem, 4.2vw, 3.6rem); line-height: 1.02; letter-spacing: -0.02em; }
+.reel__title button { padding: 0; border: 0; background: none; cursor: pointer; text-align: inherit; }
+.reel__title button:hover { color: var(--amber-hi); }
+.reel__credits { margin-top: 10px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.reel__genres { margin-top: 4px; font-size: 14px; color: var(--text-3); letter-spacing: 0.02em; }
+.reel__tagline { margin-top: 18px; font-family: var(--display); font-style: italic; font-size: 1.25rem; color: var(--amber-hi); max-width: 40ch; }
+.reel__overview { margin-top: 12px; max-width: 58ch; color: var(--text-2); }
+.reel__foot { margin-top: 24px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.reel__item--right .reel__foot { justify-content: flex-end; }
+.reel__rating { color: var(--text-3); font-size: 15px; font-variant-numeric: tabular-nums; }
+.reel__rating strong { font-family: var(--display); font-size: 1.6rem; font-weight: 500; color: var(--text); margin-right: 2px; }
+
+.reel__sentinel { height: 1px; }
+.reel__more { text-align: center; padding: 24px 0 64px; font-family: var(--display); font-style: italic; color: var(--text-3); }
+.reel__end { text-align: center; padding: 40px 0 80px; color: var(--text-2); }
+
+.onward {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 12px;
+  margin-top: 32px; padding: 72px 0 40px; border-top: 1px solid var(--rule);
+}
+.onward__title { font-family: var(--display); font-weight: 500; font-size: clamp(1.8rem, 3.4vw, 2.6rem); line-height: 1.1; }
+.onward__text { color: var(--text-2); margin-bottom: 8px; }
+
+@media (max-width: 760px) {
+  .reel__item, .reel__item--right { grid-template-columns: 1fr; gap: 20px; }
+  .reel__item .reel__poster { width: 72%; }
+  .reel__item--right .reel__poster { order: 0; margin-left: auto; }
+  .js-reveal .reel__item--left  { transform: translateX(-40px); }
+  .js-reveal .reel__item--right { transform: translateX(40px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -663,4 +796,7 @@ main {
     scroll-behavior: auto !important;
   }
   .leader__sweep { display: none; }
+  .js-reveal .strip .tile, .js-reveal .reel__item, .js-reveal .reel__item .reel__text > * { opacity: 1; transform: none; }
+  .prompt__title, .prompt__lede, .prompt .search, .prompt__moods li, .reel__heading, .reel__lede { filter: none; }
+  .poster::after { display: none; }
 }
