@@ -6,7 +6,7 @@
   <img src="assets/readme/hero-light.svg" width="100%" alt="Cinephilia: Type a film, even misspelled, or describe a mood, and get 30 ranked picks from a TMDB catalogue that syncs every night.">
 </picture>
 
-<a href="https://watch-tower-ashy.vercel.app"><img src="https://img.shields.io/badge/live-watch--tower--ashy.vercel.app-e2553f?style=for-the-badge&labelColor=120b0b" alt="live: watch-tower-ashy.vercel.app"></a> <img src="https://img.shields.io/badge/status-live-e2553f?style=for-the-badge&labelColor=120b0b" alt="status: live"> <img src="https://img.shields.io/badge/backend-FastAPI%20on%20Render-e2553f?style=for-the-badge&labelColor=120b0b" alt="backend: FastAPI on Render"> <img src="https://img.shields.io/badge/db-Postgres%20%2B%20pgvector-e2553f?style=for-the-badge&labelColor=120b0b" alt="db: Postgres + pgvector"> <img src="https://img.shields.io/badge/frontend-React%20on%20Vercel-e2553f?style=for-the-badge&labelColor=120b0b" alt="frontend: React on Vercel">
+<a href="https://cinephilia-movie.vercel.app"><img src="https://img.shields.io/badge/live-cinephilia--movie.vercel.app-e2553f?style=for-the-badge&labelColor=120b0b" alt="live: cinephilia-movie.vercel.app"></a> <img src="https://img.shields.io/badge/status-live-e2553f?style=for-the-badge&labelColor=120b0b" alt="status: live"> <img src="https://img.shields.io/badge/backend-FastAPI%20on%20Render-e2553f?style=for-the-badge&labelColor=120b0b" alt="backend: FastAPI on Render"> <img src="https://img.shields.io/badge/db-Postgres%20%2B%20pgvector-e2553f?style=for-the-badge&labelColor=120b0b" alt="db: Postgres + pgvector"> <img src="https://img.shields.io/badge/frontend-React%20on%20Vercel-e2553f?style=for-the-badge&labelColor=120b0b" alt="frontend: React on Vercel">
 
 </div>
 
@@ -25,7 +25,7 @@
 
 Movie recommendations from a TMDB-sourced catalogue that updates every night.
 
-**Live:** https://watch-tower-ashy.vercel.app
+**Live:** https://cinephilia-movie.vercel.app
 
 *Formerly WatchTower, a TF-IDF recommender. Cinephilia replaces it with hybrid embedding search. Saved watchlists carry over through a one-time migration of the old browser keys.*
 
