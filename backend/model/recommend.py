@@ -20,10 +20,10 @@ from model.embedder import embed, from_pg, to_pg
 N_CANDIDATES = 200
 N_RESULTS = 30
 N_MATCHES = 15
-MMR_LAMBDA = 0.7
+MMR_LAMBDA = 1.0   # tuned: any diversity penalty lowered overlap with TMDB (set <1 to diversify)
 PRIOR_MEAN, PRIOR_VOTES = 6.5, 200     # Bayesian rating prior: C and m
 
-WEIGHTS_SEEDED = {"cos": 0.55, "genre": 0.15, "people": 0.10, "rating": 0.10, "pop": 0.10}
+WEIGHTS_SEEDED = {"cos": 0.55, "genre": 0.30, "people": 0.10, "rating": 0.10, "pop": 0.20}  # grid-searched (model.eval --tune)
 WEIGHTS_TEXT = {"cos": 0.75, "genre": 0.0, "people": 0.0, "rating": 0.15, "pop": 0.10}
 
 FIELDS = ("id, title, original_title, overview, tagline, release_date, genres, cast_names, "
