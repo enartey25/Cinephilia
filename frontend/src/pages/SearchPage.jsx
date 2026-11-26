@@ -82,7 +82,7 @@ export default function SearchPage() {
   return (
     <div className="search-page">
       <div className="search-page__header">
-        <p className="search-page__eyebrow">TF-IDF Recommendations</p>
+        <p className="search-page__eyebrow">Recommendations</p>
         <h1 className="search-page__title">
           Results for <span>"{query}"</span>
         </h1>

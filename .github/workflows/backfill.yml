@@ -1,0 +1,56 @@
+name: Catalog backfill (manual)
+
+# One-off full load from TMDB's daily id export. Resumable: re-run it if it times out.
+
+on:
+  workflow_dispatch:
+    inputs:
+      min_popularity:
+        description: "Popularity floor from the TMDB export (lower = more movies, more storage)"
+        default: "1.0"
+      limit:
+        description: "Max movies to fetch this run (0 = no limit)"
+        default: "0"
+      copy_legacy:
+        description: "First copy the old `movies` table into `catalog`"
+        type: boolean
+        default: false
+      run_eval:
+        description: "Run the evaluation afterwards"
+        type: boolean
+        default: true
+
+concurrency:
+  group: catalog-writes
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+      FASTEMBED_CACHE: ${{ github.workspace }}/.fastembed
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - uses: actions/cache@v4
+        with:
+          path: .fastembed
+          key: fastembed-all-MiniLM-L6-v2
+      - run: pip install -r requirements-batch.txt
+      - run: python -m ingest.migrate
+      - if: ${{ inputs.copy_legacy }}
+        run: python -m ingest.migrate_legacy
+      - run: python -m ingest.backfill --min-popularity "${{ inputs.min_popularity }}" --limit "${{ inputs.limit }}"
+      - run: python -m model.embed
+      - if: ${{ inputs.run_eval }}
+        run: python -m model.eval

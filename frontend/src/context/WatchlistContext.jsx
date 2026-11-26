@@ -7,8 +7,22 @@ import { getWatchlist, addToWatchlist, removeFromWatchlist } from '../lib/api';
 // This is used as the row key in Supabase — no login required.
 // ---------------------------------------------------------------------------
 
-const STORAGE_KEY   = 'watchtower_watchlist';
-const USER_ID_KEY   = 'watchtower_user_id';
+const STORAGE_KEY   = 'cinephilia_watchlist';
+const USER_ID_KEY   = 'cinephilia_user_id';
+
+// One-time migration from the old WatchTower keys so users keep their lists.
+try {
+  for (const [oldKey, newKey] of [
+    ['watchtower_watchlist', STORAGE_KEY],
+    ['watchtower_user_id', USER_ID_KEY],
+  ]) {
+    const old = localStorage.getItem(oldKey);
+    if (old !== null && localStorage.getItem(newKey) === null) {
+      localStorage.setItem(newKey, old);
+    }
+    localStorage.removeItem(oldKey);
+  }
+} catch { /* storage unavailable */ }
 
 function getOrCreateUserId() {
   let id = localStorage.getItem(USER_ID_KEY);

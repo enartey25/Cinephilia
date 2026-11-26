@@ -1,47 +1,54 @@
 -- ===========================================================================
--- WatchTower — Simplified PostgreSQL Schema (Merged Movies & Credits)
--- Run this in the Supabase SQL Editor or let the script apply it.
+-- Cinephilia — PostgreSQL schema (idempotent; safe to re-run)
+-- Run in the Supabase SQL editor, or: python -m ingest.migrate
+--
+-- The catalog lives in `catalog`. The old `movies` table is left untouched so
+-- the currently deployed API keeps working; once the new API is live and
+-- `python -m ingest.migrate_legacy` has copied it over, drop it manually:
+--     drop table movies;
 -- ===========================================================================
 
-drop table if exists movie_genres cascade;
-drop table if exists movie_keywords cascade;
-drop table if exists movie_production_companies cascade;
-drop table if exists movie_production_countries cascade;
-drop table if exists movie_spoken_languages cascade;
-drop table if exists cast_members cascade;
-drop table if exists crew_members cascade;
-drop table if exists genres cascade;
-drop table if exists keywords cascade;
-drop table if exists production_companies cascade;
-drop table if exists production_countries cascade;
-drop table if exists spoken_languages cascade;
-drop table if exists people cascade;
-drop table if exists movies cascade;
+create extension if not exists vector;
+create extension if not exists pg_trgm;
 
--- Create the single merged movies table
-create table movies (
-    id                  integer primary key,
-    title               text not null,
-    original_title      text,
-    original_language   text,
-    overview            text,
-    tagline             text,
-    release_date        date,
-    status              text,
-    homepage            text,
-    budget              bigint,
-    revenue             bigint,
-    runtime             integer,
-    popularity          numeric,
-    vote_average        numeric,
-    vote_count          integer,
-    genres              text,         -- Store as text/JSON string
-    keywords            text,         -- Store as text/JSON string
-    production_companies text,        -- Store as text/JSON string
-    production_countries text,        -- Store as text/JSON string
-    spoken_languages    text,         -- Store as text/JSON string
-    cast_data           text,         -- Store as text/JSON string (renamed to avoid SQL 'cast' reserved keyword)
-    crew                text          -- Store as text/JSON string
+create table if not exists catalog (
+    id                   integer primary key,          -- TMDB id
+    imdb_id              text,
+    title                text not null,
+    original_title       text,
+    original_language    text,
+    overview             text,
+    tagline              text,
+    release_date         date,
+    runtime              integer,
+    popularity           real,
+    vote_average         real,
+    vote_count           integer,
+    genres               text[] not null default '{}',
+    keywords             text[] not null default '{}',
+    cast_names           text[] not null default '{}', -- top 10 billed
+    director             text,
+    writers              text[] not null default '{}',
+    production_companies text[] not null default '{}',
+    poster_path          text,
+    backdrop_path        text,
+    content_hash         text,                         -- hash of the embedding text
+    embedding            halfvec(384),                 -- all-MiniLM-L6-v2, L2-normalised
+    embedded_at          timestamptz,
+    fetched_at           timestamptz,                  -- last full fetch from TMDB (null = legacy copy)
+    updated_at           timestamptz not null default now()
+);
+
+create index if not exists catalog_title_trgm   on catalog using gin (lower(title) gin_trgm_ops);
+create index if not exists catalog_popularity   on catalog (popularity desc);
+create index if not exists catalog_vote         on catalog (vote_count, vote_average desc);
+create index if not exists catalog_needs_embed  on catalog (id) where embedding is null;
+create index if not exists catalog_embedding    on catalog using hnsw (embedding halfvec_cosine_ops);
+
+-- Key/value bookkeeping for the nightly sync (e.g. last_sync date)
+create table if not exists sync_state (
+    key   text primary key,
+    value text not null
 );
 
 -- Watchlist table (used by the frontend)
@@ -54,8 +61,6 @@ create table if not exists watchlist (
   unique (user_id, movie_title)
 );
 
--- Enable RLS and setup policy
 alter table watchlist enable row level security;
-
 drop policy if exists "allow_all" on watchlist;
 create policy "allow_all" on watchlist for all using (true) with check (true);

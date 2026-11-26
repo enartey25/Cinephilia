@@ -1,5 +1,5 @@
 # ============================================================
-# WatchTower Frontend — Dockerfile
+# Cinephilia Frontend — Dockerfile
 # Multi-stage: Node build → nginx serve
 # ============================================================
 
@@ -27,7 +27,7 @@ FROM nginx:1.25-alpine
 RUN rm /etc/nginx/conf.d/default.conf
 
 # Copy our SPA-aware config
-COPY nginx.conf /etc/nginx/conf.d/watchtower.conf
+COPY nginx.conf /etc/nginx/conf.d/cinephilia.conf
 
 # Copy built assets from builder stage
 COPY --from=builder /app/dist /usr/share/nginx/html

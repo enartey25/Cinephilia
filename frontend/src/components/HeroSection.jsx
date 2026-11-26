@@ -66,8 +66,8 @@ export default function HeroSection() {
         </h1>
 
         <p className="hero__subtitle">
-          Describe a movie, an actor, or a feeling. Our TF-IDF engine surfaces
-          what you will love from 5,000 titles.
+          Describe a movie, an actor, or a feeling. Our recommendation engine surfaces
+          what you will love from a film catalogue that updates every night.
         </p>
 
         <div className="hero__search-wrapper">

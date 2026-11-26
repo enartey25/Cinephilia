@@ -1,5 +1,5 @@
 # ============================================================
-# WatchTower Backend — Dockerfile
+# Cinephilia Backend — Dockerfile
 # ============================================================
 FROM python:3.11-slim
 
@@ -14,14 +14,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+# Bake the query-embedding model into the image so cold starts don't download it
+ENV FASTEMBED_CACHE=/app/.fastembed EMBED_THREADS=1
+COPY model/embedder.py model/embedder.py
+RUN python model/embedder.py
+
 # Copy source
 COPY . .
 
 # Expose the API port
 EXPOSE 8000
 
-# IMPORTANT: Keep workers=1 on Render's free tier (512 MB RAM limit).
-# Each gunicorn worker is a separate OS process that loads a full copy of the
-# TF-IDF model + DataFrames into memory (~200–250 MB). Two workers = OOM.
-# To scale up, upgrade your Render plan and change --workers below.
+# Keep workers=1 on Render's free tier (512 MB RAM). The catalog lives in Postgres,
+# but each worker lazily loads its own ONNX query encoder (~150 MB) for free-text searches.
 CMD ["gunicorn", "main:app", "-k", "uvicorn.workers.UvicornWorker", "--workers", "1", "--bind", "0.0.0.0:8000", "--timeout", "120", "--graceful-timeout", "30"]

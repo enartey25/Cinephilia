@@ -61,7 +61,7 @@ export default function Navbar() {
   return (
     <nav className={`navbar${isScrolled ? ' navbar--scrolled' : ''}`}>
       <div className="navbar__inner">
-        <Link to="/" className="navbar__logo">WatchTower</Link>
+        <Link to="/" className="navbar__logo">Cinephilia</Link>
 
         <div className="navbar__right">
           <div className={`navbar__status ${statusClass}`} title={statusTitle} />

@@ -1,5 +1,5 @@
 # ============================================================
-# WatchTower — Docker Compose
+# Cinephilia — Docker Compose
 # Runs the full stack: FastAPI backend + nginx frontend
 #
 # Usage:
@@ -21,16 +21,13 @@ services:
       - ./backend/.env
     environment:
       - WEB_CONCURRENCY=${WEB_CONCURRENCY:-2}
-    volumes:
-      # Mount the data directory so CSVs and poster cache persist
-      - ./backend/data:/app/data
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 60s   # Give the TF-IDF model time to load
+      start_period: 30s
 
   frontend:
     build:

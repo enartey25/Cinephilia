@@ -1,5 +1,5 @@
 # ============================================================
-# WatchTower Backend — .dockerignore
+# Cinephilia Backend — .dockerignore
 # ============================================================
 
 # Python artifacts
@@ -19,8 +19,8 @@ env/
 .env
 *.env
 
-# Generated cache — excluded from image (built up at runtime)
-data/poster_cache.json
+# Local model cache (the image downloads its own copy at build time)
+.fastembed/
 
 # Dev tooling
 .idea/
